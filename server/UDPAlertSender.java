@@ -1,15 +1,21 @@
 package server;
 
-import manager.ClientManager;
-import java.net.DatagramSocket;
+import config.NetworkConfig;
+import java.net.*;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
-public class UDPAlertSender {
+public final class UDPAlertSender implements AutoCloseable {
     private final DatagramSocket socket;
-    private final ClientManager clients;
-    public UDPAlertSender(ClientManager clients) throws Exception {
-        this.clients = clients;
-        this.socket = new DatagramSocket();
+    public UDPAlertSender() throws IOException {
+        socket = new DatagramSocket();
+        socket.setBroadcast(true);
     }
-    public int kirim(String message) { return clients.kirimUnicast(socket, message); }
+    public synchronized void kirim(String message) throws IOException {
+        byte[] data = message.getBytes(StandardCharsets.UTF_8);
+        if (data.length > NetworkConfig.MAX_ALERT_BYTES) throw new IOException("Peringatan terlalu panjang.");
+        socket.send(new DatagramPacket(data, data.length,
+                InetAddress.getByName(NetworkConfig.BROADCAST), NetworkConfig.UDP_PORT));
+    }
     public void close() { socket.close(); }
 }

@@ -13,7 +13,7 @@ public class LocalStorage {
     // 1. Membuat direktori jika belum ada
     // 2. Menulis konten ke dalam file, menambahkan jika file sudah ada
     // 3. Menangani kesalahan input/output jika terjadi
-    public static void save(String filename, String content) {
+    public static synchronized void save(String filename, String content) {
         try {
             Files.createDirectories(Paths.get(FOLDER));
 
@@ -33,7 +33,7 @@ public class LocalStorage {
     // 1. Membaca konten dari file jika ada
     // 2. Mengembalikan konten sebagai string
     // 3. Menangani kesalahan input/output jika terjadi
-    public static String load(String filename) {
+    public static synchronized String load(String filename) {
         try {
             Path path = Paths.get(FOLDER, filename);
 
@@ -50,5 +50,9 @@ public class LocalStorage {
             e.printStackTrace();
             return "";
         }
+    }
+    public static synchronized boolean clear(String filename) {
+        try { Files.deleteIfExists(Paths.get(FOLDER, filename)); return true; }
+        catch (IOException e) { System.err.println(e.getMessage()); return false; }
     }
 }

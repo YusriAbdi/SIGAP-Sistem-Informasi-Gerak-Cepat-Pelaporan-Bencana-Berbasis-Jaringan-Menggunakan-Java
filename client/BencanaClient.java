@@ -7,33 +7,14 @@ import java.util.Base64;
 import java.util.Scanner;
 
 public class BencanaClient {
-    private static final String HOST = "192.168.43.93";
-    private static final int PORT = 5000;
+    private static final String HOST = config.NetworkConfig.HOST;
+    private static final int PORT = config.NetworkConfig.TCP_PORT;
     private static final Scanner input = new Scanner(System.in);
-    private static PrintWriter out;
-    private static BufferedReader in;
+    private static NetworkClient network;
     private static UDPAlertReceiver udpReceiver;
     private static Thread udpThread;
-
-    private static String enc(String s) {
-        return Base64.getEncoder().encodeToString(s.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static String dec(String s) {
-        return new String(Base64.getDecoder().decode(s), StandardCharsets.UTF_8);
-    }
-
-    private static String request(String command) throws IOException {
-        out.println(command);
-        String response = in.readLine();
-        if (response == null)
-            throw new IOException("Koneksi ke server terputus.");
-        String[] p = response.split("\\|", 2);
-        String message = p.length == 2 ? dec(p[1]) : response;
-        if (p[0].equals("OK"))
-            return message;
-        throw new IOException(message);
-    }
+    private static String enc(String s) { return NetworkClient.encode(s); }
+    private static String request(String command) throws IOException { return network.request(command); }
 
     private static String ask(String prompt) {
         System.out.print(prompt);
@@ -41,13 +22,8 @@ public class BencanaClient {
     }
 
     public static void main(String[] args) {
-        try (Socket socket = new Socket(HOST, PORT)) {
-            in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
-            out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
-            String welcome = in.readLine();
-            if (welcome != null && welcome.startsWith("CONNECTED|"))
-                System.out.println(dec(welcome.substring(10)));
-
+        try (NetworkClient connection = new NetworkClient(HOST, PORT)) {
+            network = connection;
             System.out.println("\n========================================");
             System.out.println(" SISTEM PELAPORAN BENCANA");
             System.out.println("========================================");
@@ -74,7 +50,7 @@ public class BencanaClient {
         udpThread = new Thread(udpReceiver, "UDP-Alert-Receiver");
         udpThread.setDaemon(true);
         udpThread.start();
-        System.out.println(request("REGISTER_UDP|" + udpReceiver.getPort()));
+        System.out.println("Penerima UDP Broadcast aktif pada port " + udpReceiver.getPort());
 
         boolean running = true;
         while (running) {
@@ -137,7 +113,7 @@ public class BencanaClient {
                     case "2" -> {
                         String id = ask("kode laporan: ");
                         System.out
-                                .println("Status tersedia: MENUNGGU, DIVERIFIKASI, SEDANG_DITANGANI, SELESAI, DITOLAK");
+                                .println("Status tersedia: MENUNGGU, PROSES_VERIFIKASI, SEDANG_DITANGANI, SELESAI, DITOLAK");
                         String status = ask("Status baru: ").toUpperCase();
                         System.out.println(request("UPDATE|" + id + "|" + status));
                     }

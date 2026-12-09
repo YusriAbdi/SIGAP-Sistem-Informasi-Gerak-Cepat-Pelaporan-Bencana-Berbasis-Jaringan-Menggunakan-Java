@@ -3,36 +3,70 @@ package manager;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.util.stream.Stream;
+import java.security.*;
+import java.util.*;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 
-// mengelola akun dan memverifikasi proses login admin menggunakan file teks sederhana (data/admin.txt).
-public class AdminManager {
+/** Akun lokal: format lama dimigrasikan ke PBKDF2 saat server dimulai. */
+public final class AdminManager {
     private final Path file = Paths.get("data", "admin.txt");
+    private static final int ITERATIONS = 210000;
+    private static final String PREFIX = "pbkdf2$";
+    private static final SecureRandom RANDOM = new SecureRandom();
 
-    // Konstruktor untuk menyiapkan file admin.txt
-    // 1. Membuat direktori jika belum ada
-    // 2. Membuat file admin.txt dengan akun default jika belum ada
     public AdminManager() {
         try {
-            Files.createDirectories(file.getParent()); // Membuat direktori "data" jika belum ada
-            if (Files.notExists(file)) { // Jika file admin.txt belum ada, buat file baru dengan akun default
-                Files.writeString(file, "admin|admin123" + System.lineSeparator(), StandardCharsets.UTF_8); // Menulis akun default ke dalam file admin.txt
+            Files.createDirectories(file.getParent());
+            if (Files.notExists(file)) Files.writeString(file, "admin|" + hash("admin123") + System.lineSeparator(), StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+            List<String> rows = Files.readAllLines(file, StandardCharsets.UTF_8);
+            List<String> updated = new ArrayList<>();
+            for (String row : rows) {
+                String[] parts = row.split("\\|", 2);
+                if (parts.length == 2 && !parts[1].startsWith(PREFIX)) updated.add(parts[0] + "|" + hash(parts[1]));
+                else updated.add(row);
             }
-        } catch (IOException e) {
-            throw new IllegalStateException("Tidak dapat menyiapkan data/admin.txt", e);
+            if (!rows.equals(updated)) {
+                Path temp = Files.createTempFile(file.getParent(), "admin-", ".tmp");
+                try {
+                    Files.write(temp, updated, StandardCharsets.UTF_8);
+                    try { Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+                    catch (AtomicMoveNotSupportedException e) { Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING); }
+                } finally { Files.deleteIfExists(temp); }
+            }
+        } catch (IOException | GeneralSecurityException e) {
+            throw new IllegalStateException("Tidak dapat menyiapkan akun petugas", e);
         }
     }
 
-    // Metode untuk memverifikasi kredensial login admin
-    // 1. Membaca setiap baris dari file admin.txt
-    // 2. Memisahkan username dan password menggunakan delimiter "|"
+    private static byte[] derive(String password, byte[] salt) throws GeneralSecurityException {
+        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, ITERATIONS, 256);
+        try { return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded(); }
+        finally { spec.clearPassword(); }
+    }
+
+    private static String hash(String password) throws GeneralSecurityException {
+        byte[] salt = new byte[16]; RANDOM.nextBytes(salt);
+        Base64.Encoder encoder = Base64.getEncoder();
+        return PREFIX + encoder.encodeToString(salt) + "$" + encoder.encodeToString(derive(password, salt));
+    }
+
+    private static boolean matches(String password, String stored) throws GeneralSecurityException {
+        String[] parts = stored.split("\\$", -1);
+        if (parts.length != 3 || !parts[0].equals("pbkdf2")) return false;
+        Base64.Decoder decoder = Base64.getDecoder();
+        return MessageDigest.isEqual(decoder.decode(parts[2]), derive(password, decoder.decode(parts[1])));
+    }
+
     public boolean valid(String username, String password) {
-        // Membaca isi file baris demi baris secara efisien menggunakan Java Stream (dan otomatis menutup file setelah selesai lewat blok try-with-resources).
-        try (Stream<String> lines = Files.lines(file, StandardCharsets.UTF_8)) {
-            return lines.map(s -> s.split("\\|", -1))  // Memisahkan setiap baris menjadi array [username, password] menggunakan delimiter "|"
-                .anyMatch(p -> p.length == 2 && p[0].equals(username) && p[1].equals(password)); // Mengecek apakah ada baris yang cocok dengan username dan password yang diberikan
-        } catch (IOException e) {
-            return false;
+        try {
+            for (String row : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                String[] parts = row.split("\\|", 2);
+                if (parts.length == 2 && parts[0].equals(username) && matches(password, parts[1])) return true;
+            }
+        } catch (IOException | GeneralSecurityException | IllegalArgumentException e) {
+            System.err.println("Gagal memverifikasi akun petugas.");
         }
+        return false;
     }
 }

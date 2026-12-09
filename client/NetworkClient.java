@@ -2,6 +2,7 @@ package client;
 
 import java.io.*;
 import java.net.Socket;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
@@ -12,7 +13,10 @@ public class NetworkClient implements AutoCloseable {
     private final PrintWriter out;
 
     public NetworkClient(String host, int port) throws IOException {
-        socket = new Socket(host, port);
+        socket = new Socket();
+        try {
+        socket.connect(new InetSocketAddress(host, port), 5000);
+        socket.setSoTimeout(15000);
         socket.setKeepAlive(true);
         in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
         out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
@@ -21,12 +25,18 @@ public class NetworkClient implements AutoCloseable {
             close();
             throw new IOException("Server tidak mengirim salam koneksi yang valid.");
         }
+        } catch (IOException | RuntimeException e) { close(); throw e; }
     }
 
     public synchronized String request(String command) throws IOException {
         if (socket.isClosed()) throw new IOException("Koneksi sudah ditutup.");
-        out.println(command);
-        String response = in.readLine();
+        if (command.contains("\n") || command.contains("\r")) throw new IOException("Perintah tidak valid.");
+        String response;
+        try {
+            out.println(command);
+            if (out.checkError()) throw new IOException("Gagal mengirim perintah.");
+            response = in.readLine();
+        } catch (IOException e) { close(); throw e; }
         if (response == null) throw new IOException("Koneksi ke server terputus.");
         String[] parts = response.split("\\|", 2);
         String message;

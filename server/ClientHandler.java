@@ -48,61 +48,14 @@ public class ClientHandler implements Runnable {
                 String[] p = line.split("\\|", -1);
                 try {
                     switch (p[0]) {
-                        case "ROLE" -> {
-                            if (p.length != 2 || !(p[1].equals("MASYARAKAT") || p[1].equals("PETUGAS"))) { reply(out, false, "Peran tidak valid."); break; }
-                            role = p[1]; clientManager.tambahAktif(clientId, role);
-                            logger.catat("Client " + clientId + " terhubung sebagai " + role);
-                            reply(out, true, "Peran " + role + " berhasil dipilih.");
-                        }
-                        case "REGISTER_UDP" -> {
-                            if (!role.equals("MASYARAKAT")) { reply(out, false, "Hanya masyarakat yang mendaftarkan penerima UDP."); break; }
-                            int port = Integer.parseInt(p[1]);
-                            if (port < 1 || port > 65535) { reply(out, false, "Port UDP tidak valid."); break; }
-                            clientManager.daftarkanUdp(clientId, socket.getInetAddress(), port);
-                            reply(out, true, "Penerima peringatan UDP berhasil didaftarkan.");
-                            logger.catat("Penerima UDP terdaftar: " + socket.getInetAddress().getHostAddress() + ":" + port);
-                        }
-                        case "SUBMIT" -> {
-                            if (!role.equals("MASYARAKAT") || p.length != 5) { reply(out, false, "Format pengiriman laporan tidak valid."); break; }
-                            Laporan l = laporanManager.tambah(decode(p[1]), decode(p[2]), decode(p[3]), decode(p[4]));
-                            logger.catat("Laporan baru " + l.getId() + " dari " + l.getNamaPelapor());
-                            reply(out, true, "Laporan berhasil dikirim. Kode laporan Anda: " + l.getId() + ". Simpan kode ini untuk mengecek status.");
-                        }
-                        case "STATUS" -> {
-                            if (!role.equals("MASYARAKAT") || p.length != 2) { reply(out, false, "Permintaan status tidak valid."); break; }
-                            Laporan l = laporanManager.cari(p[1]);
-                            if (l == null) reply(out, false, "Laporan dengan Kode tersebut tidak ditemukan.");
-                            else reply(out, true, l.toString());
-                        }
-                        case "LOGIN" -> {
-                            if (!role.equals("PETUGAS") || p.length != 3) { reply(out, false, "Permintaan login tidak valid."); break; }
-                            adminLogin = adminManager.valid(p[1], decode(p[2]));
-                            if (adminLogin) { logger.catat("Petugas " + p[1] + " login"); reply(out, true, "Login berhasil. Selamat datang, " + p[1] + "."); }
-                            else reply(out, false, "Username atau password salah.");
-                        }
-                        case "LIST" -> {
-                            if (!requireAdmin(out)) break;
-                            reply(out, true, laporanManager.formatSemua());
-                        }
-                        case "UPDATE" -> {
-                            if (!requireAdmin(out)) break;
-                            if (p.length != 3) { reply(out, false, "Format perubahan status tidak valid."); break; }
-                            boolean changed = laporanManager.ubahStatus(p[1], p[2]);
-                            if (changed) { logger.catat("Status laporan " + p[1] + " diubah menjadi " + p[2]); reply(out, true, "Status laporan " + p[1] + " berhasil diperbarui menjadi " + p[2] + "."); }
-                            else reply(out, false, "Kode laporan tidak ditemukan atau status tidak valid.");
-                        }
-                        case "COUNT" -> {
-                            if (!requireAdmin(out)) break;
-                            reply(out, true, "Jumlah client aktif: " + clientManager.jumlahAktif() + "\nMasyarakat aktif: " + clientManager.jumlahMasyarakatAktif());
-                        }
-                        case "ALERT" -> {
-                            if (!requireAdmin(out)) break;
-                            if (p.length != 2) { reply(out, false, "Format peringatan tidak valid."); break; }
-                            String message = decode(p[1]);
-                            int sent = alertSender.kirim("PERINGATAN BENCANA BPBD\n" + message);
-                            logger.catat("Peringatan bencana dikirim ke " + sent + " client masyarakat");
-                            reply(out, true, "Peringatan UDP Unicast dikirim ke " + sent + " client masyarakat yang terdaftar.");
-                        }
+                        case "ROLE" -> handleRole(p, out);
+                        case "SUBMIT" -> handleSubmit(p, out);
+                        case "STATUS" -> handleStatus(p, out);
+                        case "LOGIN" -> handleLogin(p, out);
+                        case "LIST" -> handleList(p, out);
+                        case "UPDATE" -> handleUpdate(p, out);
+                        case "COUNT" -> handleCount(p, out);
+                        case "ALERT" -> handleAlert(p, out);
                         case "EXIT" -> { reply(out, true, "Koneksi ditutup. Terima kasih."); return; }
                         default -> reply(out, false, "Perintah tidak dikenal.");
                     }
@@ -117,5 +70,62 @@ public class ClientHandler implements Runnable {
             try { socket.close(); } catch (IOException ignored) {}
             logger.catat("Client " + clientId + " terputus");
         }
+    }
+
+
+    private void handleRole(String[] p, PrintWriter out) throws Exception {
+        if (p.length != 2 || !(p[1].equals("MASYARAKAT") || p[1].equals("PETUGAS"))) { reply(out, false, "Peran tidak valid."); return; }
+        adminLogin = false; role = p[1]; clientManager.tambahAktif(clientId, role);
+        logger.catat("Client " + clientId + " terhubung sebagai " + role);
+        reply(out, true, "Peran " + role + " berhasil dipilih.");
+    }
+
+    private void handleSubmit(String[] p, PrintWriter out) throws Exception {
+        if (!role.equals("MASYARAKAT") || p.length != 5) { reply(out, false, "Format pengiriman laporan tidak valid."); return; }
+        Laporan l = laporanManager.tambah(decode(p[1]), decode(p[2]), decode(p[3]), decode(p[4]));
+        logger.catat("Laporan baru " + l.getId() + " dari " + l.getNamaPelapor());
+        reply(out, true, "Laporan berhasil dikirim. Kode laporan Anda: " + l.getId() + ". Simpan kode ini untuk mengecek status.");
+    }
+
+    private void handleStatus(String[] p, PrintWriter out) throws Exception {
+        if (!role.equals("MASYARAKAT") || p.length != 2) { reply(out, false, "Permintaan status tidak valid."); return; }
+        Laporan l = laporanManager.cari(p[1]);
+        if (l == null) reply(out, false, "Laporan dengan Kode tersebut tidak ditemukan.");
+        else reply(out, true, l.toString());
+    }
+
+    private void handleLogin(String[] p, PrintWriter out) throws Exception {
+        if (!role.equals("PETUGAS") || p.length != 3) { reply(out, false, "Permintaan login tidak valid."); return; }
+        adminLogin = adminManager.valid(p[1], decode(p[2]));
+        if (adminLogin) { logger.catat("Petugas " + p[1] + " login"); reply(out, true, "Login berhasil. Selamat datang, " + p[1] + "."); }
+        else reply(out, false, "Username atau password salah.");
+    }
+
+    private void handleList(String[] p, PrintWriter out) throws Exception {
+        if (!requireAdmin(out)) return;
+        reply(out, true, laporanManager.formatSemua());
+    }
+
+    private void handleUpdate(String[] p, PrintWriter out) throws Exception {
+        if (!requireAdmin(out)) return;
+        if (p.length != 3) { reply(out, false, "Format perubahan status tidak valid."); return; }
+        boolean changed = laporanManager.ubahStatus(p[1], p[2]);
+        if (changed) { logger.catat("Status laporan " + p[1] + " diubah menjadi " + p[2]); reply(out, true, "Status laporan " + p[1] + " berhasil diperbarui menjadi " + p[2] + "."); }
+        else reply(out, false, "Kode laporan tidak ditemukan atau status tidak valid.");
+    }
+
+    private void handleCount(String[] p, PrintWriter out) throws Exception {
+        if (!requireAdmin(out)) return;
+        reply(out, true, "Jumlah client aktif: " + clientManager.jumlahAktif() + "\nMasyarakat aktif: " + clientManager.jumlahMasyarakatAktif());
+    }
+
+    private void handleAlert(String[] p, PrintWriter out) throws Exception {
+        if (!requireAdmin(out)) return;
+        if (p.length != 2) { reply(out, false, "Format peringatan tidak valid."); return; }
+        String message = decode(p[1]);
+        if (message.isBlank()) { reply(out, false, "Peringatan wajib diisi."); return; }
+        alertSender.kirim("PERINGATAN BENCANA BPBD\n" + message);
+        logger.catat("Peringatan bencana dikirim melalui UDP Broadcast");
+        reply(out, true, "Paket UDP Broadcast dikirim. Penerimaan client belum dapat dipastikan.");
     }
 }

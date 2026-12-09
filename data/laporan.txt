@@ -1,1 +1,6 @@
-SIG-K646-FXZJ|yaya|Banjir|dkdn|hbdsjbsd|DITOLAK|06-12-2026 00:48:36
+SIG-33MJ-SVYS|budi|Tanah longsor|jl.seruni|tes|SEDANG_DITANGANI|09-12-2026 22:16:58
+SIG-UM9Z-UVLW|izzat|Tanah longsor|dasan agung|rumahku roboh di tabrak bocil|MENUNGGU|09-12-2026 22:20:56
+SIG-DBV3-EEUN|Agus Santoso|Banjir|Jl.Taruna Jaya|Banjir selutut|MENUNGGU|09-12-2026 23:02:51
+SIG-MEAB-62KS|Agus Susanto|Gempa bumi|Ampenan|besar gempanya|MENUNGGU|09-12-2026 23:03:35
+SIG-XGQP-RUVZ|Abdi|Pohon tumbang|Seruni|jlan ketutup|MENUNGGU|09-12-2026 23:13:44
+SIG-G6D8-U3PK|Nufa|Banjir|Kekalkik|Banjir hingga lutut|MENUNGGU|09-12-2026 23:22:09

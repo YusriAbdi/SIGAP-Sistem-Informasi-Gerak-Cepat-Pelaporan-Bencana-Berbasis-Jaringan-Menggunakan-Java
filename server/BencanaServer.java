@@ -7,7 +7,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class BencanaServer {
-    private static final int TCP_PORT = 5000;
+    private static final int TCP_PORT = config.NetworkConfig.TCP_PORT;
     public static void main(String[] args) {
         ExecutorService pool = Executors.newFixedThreadPool(30);
         LaporanManager laporan = new LaporanManager();
@@ -16,7 +16,7 @@ public class BencanaServer {
         ActivityLogger logger = new ActivityLogger();
         UDPAlertSender sender;
         try {
-            sender = new UDPAlertSender(clients);
+            sender = new UDPAlertSender();
         } catch (Exception e) {
             System.err.println("Gagal menyiapkan UDP: " + e.getMessage());
             pool.shutdown(); return;
@@ -27,7 +27,7 @@ public class BencanaServer {
             System.out.println("   SERVER SISTEM PELAPORAN BENCANA BPBD");
             System.out.println("==============================================");
             System.out.println("TCP berjalan pada port " + TCP_PORT);
-            System.out.println("UDP Unicast siap mengirim peringatan.");
+            System.out.println("UDP Broadcast siap mengirim peringatan.");
             System.out.println("Menunggu koneksi client...\n");
             while (true) {
                 Socket socket = server.accept();

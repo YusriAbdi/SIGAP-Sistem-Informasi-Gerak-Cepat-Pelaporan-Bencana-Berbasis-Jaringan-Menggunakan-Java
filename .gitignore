@@ -1,2 +1,8 @@
 bin/ 
 *.class
+
+# Data lokal (jangan commit)
+data/admin.txt
+data/laporan.txt
+data/aktivitas.log
+client_data/

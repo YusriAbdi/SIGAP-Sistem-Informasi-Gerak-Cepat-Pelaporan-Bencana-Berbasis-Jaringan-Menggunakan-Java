@@ -1,6 +1,8 @@
 package client;
 
 import java.net.DatagramPacket;
+import java.net.InetSocketAddress;
+import config.NetworkConfig;
 import java.net.DatagramSocket;
 import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
@@ -16,14 +18,19 @@ public class UDPAlertReceiver implements Runnable, AutoCloseable {
     }
 
     public UDPAlertReceiver(Consumer<String> onMessage) throws Exception {
-        this.socket = new DatagramSocket(0);
+        this.socket = new DatagramSocket(null);
+        try {
+            socket.setReuseAddress(true);
+            socket.setBroadcast(true);
+            socket.bind(new InetSocketAddress(NetworkConfig.UDP_PORT));
+        } catch (Exception e) { socket.close(); throw e; }
         this.onMessage = onMessage;
     }
 
     public int getPort() { return socket.getLocalPort(); }
 
     @Override public void run() {
-        byte[] buffer = new byte[8192];
+        byte[] buffer = new byte[NetworkConfig.MAX_ALERT_BYTES];
         while (running) {
             try {
                 DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
@@ -32,7 +39,8 @@ public class UDPAlertReceiver implements Runnable, AutoCloseable {
                         packet.getLength(), StandardCharsets.UTF_8);
                 if (onMessage != null) onMessage.accept(message);
             } catch (Exception e) {
-                if (running && onMessage != null) onMessage.accept("Penerimaan UDP gagal: " + e.getMessage());
+                if (running) System.err.println("Penerimaan UDP gagal: " + e.getMessage());
+                close();
             }
         }
     }
