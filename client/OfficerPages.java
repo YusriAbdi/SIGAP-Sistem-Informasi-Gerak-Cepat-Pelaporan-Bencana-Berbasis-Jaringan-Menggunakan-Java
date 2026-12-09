@@ -4,27 +4,16 @@ import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import client.UITheme.BadgeColors;
 
 import java.awt.*;
 import java.awt.event.*;
-import java.util.*;
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import data.LocalStorage;
-import java.nio.charset.StandardCharsets;
 
 import static client.UITheme.*;
 
 import static client.GuiComponents.*;
-import client.BencanaGUI.ReportRow;
 final class OfficerPages {
     static JPanel buildOfficerHome(BencanaGUI gui) {
         ActionButton refreshAll = new ActionButton("Perbarui Data",
